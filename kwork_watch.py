@@ -2,7 +2,8 @@
 
 Перенос локального kwork-notify-watch.ps1 (правила те же, формат уведомлений —
 утверждённый навыком kwork-notify):
-  - читает открытые страницы kwork.ru/projects (категория 37, страницы 1-2);
+  - читает открытые страницы kwork.ru/projects (категории 37 «Создание сайтов»
+    и 38 «Доработка сайтов», страницы 1-2);
   - фильтры: бюджет от 1 000 ₽, откликов не больше 10, сфера «сайты/боты/лендинги»,
     ориентир 5 000 ₽ для простой визитки (в разы дороже — пропуск), стоп-сферы
     (WordPress, Bitrix, парсеры, личные кабинеты, оплаты и т.п.);
@@ -27,6 +28,7 @@ import requests
 from cloud_monitor import sb_request, tg_send  # те же секреты и REST-помощники
 
 PAGES = (1, 2)
+CATEGORIES = ("37", "38")  # 37 «Создание сайтов», 38 «Доработка сайтов» (по просьбе пользователя 2026-12-06)
 EXCLUDED = {"3270786", "3271296"}  # нежелательные заказы по решению пользователя
 BATCH = 200
 
@@ -105,44 +107,47 @@ def future_slug(order_id):
 
 
 def fetch_orders(session):
-    """Открытые заказы категории 37 (сайты), страницы 1-2. С повторами.
+    """Открытые заказы категорий 37 и 38 (сайты), страницы 1-2 каждой.
+    С повторами.
 
     Kwork иногда отвечает HTML-заглушкой (антибот, лимит) вместо JSON — это не
     ошибка кода: пробуем ещё раз, а если не вышло, поднимаем KworkUnavailable,
     чтобы прогон завершился без красного креста в Actions.
     """
     orders = []
-    for page in PAGES:
-        body = None
-        for attempt in range(3):
-            resp = None
-            try:
-                resp = session.post("https://kwork.ru/projects", data={"c": "37", "page": str(page)},
-                                    headers={"X-Requested-With": "XMLHttpRequest",
-                                             "User-Agent": "Mozilla/5.0 WebAtelie-Kwork-Notify"},
-                                    timeout=30)
-            except requests.RequestException as e:
-                print(f"    стр.{page}: сеть дёрнулась ({type(e).__name__})", flush=True)
-            if resp is not None and resp.status_code == 200:
+    for category in CATEGORIES:
+        for page in PAGES:
+            body = None
+            for attempt in range(3):
+                resp = None
                 try:
-                    body = resp.json()
-                except ValueError:
-                    body = None
-            if body is not None:
-                break
-            if attempt + 1 < 3:
-                wait = 10 * (attempt + 1)
-                got = "не JSON" if resp is not None and resp.status_code == 200 else (
-                    f"HTTP {resp.status_code}" if resp is not None else "нет ответа")
-                print(f"    стр.{page}: вместо заказов {got}, повтор {attempt + 2} из 3 через {wait} с",
-                      flush=True)
-                time.sleep(wait)
-        else:
-            raise KworkUnavailable(f"страница {page}: за 3 попытки заказов не получили")
-        data = (body.get("data") or {}).get("pagination") or {}
-        items = [x for x in (data.get("data") or []) if x]
-        orders += items
-        print(f"стр.{page}: HTTP 200, заказов {len(items)}", flush=True)
+                    resp = session.post("https://kwork.ru/projects",
+                                        data={"c": category, "page": str(page)},
+                                        headers={"X-Requested-With": "XMLHttpRequest",
+                                                 "User-Agent": "Mozilla/5.0 WebAtelie-Kwork-Notify"},
+                                        timeout=30)
+                except requests.RequestException as e:
+                    print(f"    кат.{category} стр.{page}: сеть дёрнулась ({type(e).__name__})", flush=True)
+                if resp is not None and resp.status_code == 200:
+                    try:
+                        body = resp.json()
+                    except ValueError:
+                        body = None
+                if body is not None:
+                    break
+                if attempt + 1 < 3:
+                    wait = 10 * (attempt + 1)
+                    got = "не JSON" if resp is not None and resp.status_code == 200 else (
+                        f"HTTP {resp.status_code}" if resp is not None else "нет ответа")
+                    print(f"    кат.{category} стр.{page}: вместо заказов {got}, повтор {attempt + 2} из 3 через {wait} с",
+                          flush=True)
+                    time.sleep(wait)
+            else:
+                raise KworkUnavailable(f"категория {category} страница {page}: за 3 попытки заказов не получили")
+            data = (body.get("data") or {}).get("pagination") or {}
+            items = [x for x in (data.get("data") or []) if x]
+            orders += items
+            print(f"кат.{category} стр.{page}: HTTP 200, заказов {len(items)}", flush=True)
     return {str(o["id"]): o for o in orders}
 
 
