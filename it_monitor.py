@@ -7,7 +7,7 @@
      при следующих запусках только те, что новее уже прочитанных (data/it_state.json).
      Все прочитанные посты копятся в data/it_posts.json.
   2. Убирает из текста телефоны и e-mail.
-  3. Оставляет посты, где есть слова по нашим темам (ИИ, сайты, боты и автоматизация, внедрение).
+  3. Оставляет посты, где есть слова по нашим темам (ИИ, сайты, боты и автоматизация, внедрение, SMM — ведение соцсетей и контент).
      Подборки из десятков вакансий в одном посте пропускаются (в них нет ссылок на каждую вакансию).
   4. Убирает дубли (один пост в разных каналах).
   5. Сохраняет накопленный список в vakansii_it.xlsx и vakansii_it.csv.
@@ -103,6 +103,14 @@ TOPICS = {
         r"внедрени", r"(?<![a-z])crm(?![a-z])", r"amo\s?crm|амо\s?crm", r"1[сc](?![а-яa-z0-9])",
         r"(?<![a-z])erp(?![a-z])",
     ],
+    # Пятая тема — по просьбе пользователя 2026-12-11: заказы и вакансии на ведение
+    # соцсетей и контент («такие заказы», как на Kwork). Паттерны узкие, чтобы посты
+    # про сайты/боты с одним словом «контент» не перехватывали IT-оценку.
+    "SMM": [
+        r"\bsmm\b", r"социальн\w* сет|соцсет",
+        r"ведени\w*\s+(?:соцсет|сообществ|паблик|контента)", r"контент-?план",
+        r"контент[- ]менеджер",
+    ],
 }
 TOPIC_RE = {t: [re.compile(p, re.I) for p in pats] for t, pats in TOPICS.items()}
 GENERIC_TITLES = re.compile(r"^(?:новая вакансия|вакансия|срочно|ищем|требуется|hot|удалённо|удаленно)$", re.I)
@@ -177,6 +185,35 @@ SCORING_RE = {g: (w, [re.compile(p, re.I) for p in pats]) for g, (w, pats) in SC
 TITLE_BONUS = 6  # если слово из «ядра» есть в заголовке
 MAX_HITS_PER_GROUP = 2  # больше двух слов из одной группы не добавляют баллов
 
+# --- SMM (тема и оценка — просьба пользователя 2026-12-11) ---
+# Жёсткий стоп для чисто-SMM постов: реклама, накрутка и маркетплейсы — мимо
+# (те же правила, что в kwork_watch.py для рубрики 45).
+SMM_STOP_RE = re.compile(
+    r"таргет|таргетинг|директ|telegram ads|арбитраж|рассылк|аутрич|накрут|"
+    r"пригласить|раскрутк|доск\w* объявлени|ozon|wildberries|маркетплейс|"
+    r"перенос карточек|сбор баз|логотип", re.I)
+# Своя шкала для SMM-постов: IT-слова там обычно нет, а штрафы «не IT-роль»
+# наоборот мешают. Ядро весит больше, чтобы чистый заказ/вакансия на ведение
+# соцсетей набирал 7+ без натяжек.
+SCORING_SMM = {
+    "SMM ядро": (12, [
+        r"\bsmm\b", r"социальн\w* сет|соцсет",
+        r"ведени\w*\s+(?:соцсет|сообществ|паблик|контента)", r"контент-?план",
+    ]),
+    "SMM связанное": (6, [
+        r"контент", r"пост(?:ы|ов|ами|ах)?\b", r"сторис|reels|рилс|ролик\w*",
+        r"оформлен\w+\s+(?:профил|шапк|групп|сообществ)",
+        r"сообществ|паблик|комьюнити|вконтакте",
+        r"телеграм[- ]?канал|tg[- ]?канал|канал в тг",
+        r"нейросет|chat\s?gpt|промпт",  # AI-контент — наша сильная сторона
+    ]),
+    "SMM штраф": (-8, [
+        r"таргет|таргетинг|директ|рассылк|аутрич|накрут|раскрутк|пригласить",
+        r"доск\w* объявлени|маркетплейс|ozon|wildberries|баз\w* клиент",
+    ]),
+}
+SCORING_SMM_RE = {g: (w, [re.compile(p, re.I) for p in pats]) for g, (w, pats) in SCORING_SMM.items()}
+
 # --- Теги (идея из scan-agent): быстрый бесплатный разбор по ключевым словам ---
 TAG_RULES = {
     "AI/ML": [r"нейросет", r"нейронн", r"(?<![a-z])llm", r"chat\s?gpt", r"openai", r"машинн\w+ обучени",
@@ -194,6 +231,7 @@ TAG_RULES = {
     "PHP": [r"php|laravel|symfony"],
     "Mobile": [r"android|ios|flutter|react native|swift|kotlin"],
     "UX/UI": [r"ux/ui|ui/ux|ui-?дизайн|ux-?дизайн|product designer"],
+    "SMM": [r"\bsmm\b", r"социальн\w* сет|соцсет", r"контент-?план", r"ведени\w*\s+соцсет"],
 }
 TAG_RE = {t: [re.compile(p, re.I) for p in pats] for t, pats in TAG_RULES.items()}
 # похоже на страницу вакансии или формы отклика (выбирается раньше прочих ссылок)
@@ -354,8 +392,13 @@ def stop_reason(text):
     return None
 
 
-def score_post(title, text):
-    """Оценка 0-10 по группам слов (идея из scan-agent). Возвращает (оценка, пояснение)."""
+def score_post(title, text, topics=None):
+    """Оценка 0-10 по группам слов (идея из scan-agent). Возвращает (оценка, пояснение).
+
+    topics — темы поста (find_topics): если среди них есть «SMM», дополнительно
+    считается оценка по SMM-схеме и берётся максимум — пост про «сайт + ведение
+    соцсетей» или «SMM с нейросетями» не должен проигрывать из-за штрафов
+    чужой схемы."""
     raw, notes = 0, []
     for group, (weight, regs) in SCORING_RE.items():
         hits = sorted({m.group(0).strip().lower() for rg in regs for m in [rg.search(text)] if m})
@@ -369,6 +412,27 @@ def score_post(title, text):
     if NON_IT_TITLE_RE.search(title):
         raw -= TITLE_NON_IT_PENALTY
         notes.append(f"в заголовке роль не про разработку -{TITLE_NON_IT_PENALTY}")
+    score = min(10, max(0, round(raw / 4)))
+    if topics and "SMM" in topics:
+        smm_score, smm_notes = score_smm(title, text)
+        if smm_score > score:
+            return smm_score, "SMM: " + smm_notes
+    return score, "; ".join(notes)
+
+
+def score_smm(title, text):
+    """Оценка 0-10 по SMM-схеме (см. SCORING_SMM). Без IT-штрафов: заголовок
+    «SMM-специалист» здесь — плюс, а не минус."""
+    raw, notes = 0, []
+    for group, (weight, regs) in SCORING_SMM_RE.items():
+        hits = sorted({m.group(0).strip().lower() for rg in regs for m in [rg.search(text)] if m})
+        if hits:
+            counted = min(len(hits), MAX_HITS_PER_GROUP)
+            raw += weight * counted
+            notes.append(f"{group} {weight:+d}x{counted}: {', '.join(hits)}")
+    if any(rg.search(title) for rg in SCORING_SMM_RE["SMM ядро"][1]):
+        raw += TITLE_BONUS
+        notes.append(f"SMM-слово в заголовке +{TITLE_BONUS}")
     return min(10, max(0, round(raw / 4))), "; ".join(notes)
 
 
@@ -399,6 +463,10 @@ def build_records(store, new_urls):
         text, had_phone, had_email = clean_text(body)
         title = make_title(text)
         reason = stop_reason(text)
+        if not reason and list(topics) == ["SMM"]:  # чисто-SMM пост: реклама и накрутка — мимо
+            m = SMM_STOP_RE.search(text)
+            if m:
+                reason = f"SMM мимо: {m.group(0).strip().lower()}"
         if p["date"] and (datetime.now(timezone.utc) - datetime.fromisoformat(p["date"])).days > MAX_AGE_DAYS:
             reason = f"старый пост (больше {MAX_AGE_DAYS} дней)"
         for name, _href in p.get("buttons", []):
@@ -409,7 +477,7 @@ def build_records(store, new_urls):
             excluded.append([p["date"][:10], p["channel"], p["url"], title, reason])
             continue
         stats["подходит"] += 1
-        score, score_notes = score_post(title, text)
+        score, score_notes = score_post(title, text, topics)
         boiler = {l for (ch, l), n in link_count.items() if ch == p["channel"] and n >= BOILERPLATE_MIN}
         best, _ = reply_link(p, boiler)
         if KWORK_ORDER_RE.search(best):

@@ -147,6 +147,10 @@ def build_record(p, boiler, stats):
     text, had_phone, had_email = clean_text(body)
     title = core.make_title(text)
     reason = core.stop_reason(text)
+    if not reason and list(topics) == ["SMM"]:  # чисто-SMM пост: реклама и накрутка — мимо
+        m = core.SMM_STOP_RE.search(text)
+        if m:
+            reason = f"SMM мимо: {m.group(0).strip().lower()}"
     if p["date"] and (datetime.now(timezone.utc) - datetime.fromisoformat(p["date"])).days > core.MAX_AGE_DAYS:
         reason = f"старый пост (больше {core.MAX_AGE_DAYS} дней)"
     for name, _href in p.get("buttons", []):
@@ -155,7 +159,7 @@ def build_record(p, boiler, stats):
     if reason:
         stats["стоп-слова"] += 1
         return None
-    score, score_notes = core.score_post(title, text)
+    score, score_notes = core.score_post(title, text, topics)
     best, _ = core.reply_link(p, boiler)
     if core.KWORK_ORDER_RE.search(best):
         old_kwork = False
