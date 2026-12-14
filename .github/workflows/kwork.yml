@@ -28,3 +28,13 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+      # Снапшот HTML от Kwork (антибот/смена вёрстки): kwork_watch.py пишет
+      # kwork_debug.html только при проблемах ЭТОГО прогона; при штатном прогоне
+      # файла нет — if-no-files-found: ignore, артефакт не создаётся.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kwork-debug-${{ github.run_id }}
+          path: kwork_debug.html
+          if-no-files-found: ignore
+          retention-days: 14

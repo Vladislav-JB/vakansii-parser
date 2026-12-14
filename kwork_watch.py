@@ -25,6 +25,7 @@ import json
 import re
 import sys
 import time
+from pathlib import Path
 
 import requests
 
@@ -165,6 +166,15 @@ def fetch_orders(session):
                         body = None
                 if body is not None:
                     break
+                # Снапшот ответа Kwork (антибот/заглушка вместо JSON) — чтобы
+                # при смене вёрстки было видно, что именно вернул сервер.
+                # Файл один, перезаписывается; подхватывается шагом upload-artifact
+                # в kwork.yml (только если появился — при штатном прогоне его нет).
+                if resp is not None:
+                    try:
+                        Path("kwork_debug.html").write_text(resp.text or "", encoding="utf-8")
+                    except OSError as se:
+                        print(f"    снапшот не сохранился: {se}", flush=True)
                 if attempt + 1 < 3:
                     wait = 10 * (attempt + 1)
                     got = "не JSON" if resp is not None and resp.status_code == 200 else (
@@ -267,6 +277,12 @@ def notify_order(row):
 
 
 def main():
+    # Убираем снапшот прошлого прогона: он должен появиться только при ошибке
+    # ЭТОГО запуска, иначе в артефакты Actions уедет устаревший файл.
+    try:
+        Path("kwork_debug.html").unlink(missing_ok=True)
+    except OSError:
+        pass
     session = requests.Session()
     try:
         orders = fetch_orders(session)
