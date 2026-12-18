@@ -204,15 +204,30 @@ def insert_orders(rows):
 def load_seen():
     """Идентификаторы уже обработанных заказов.
 
-    Сортировка order_id.desc обязательна: Supabase режет ответ до 1000 строк
-    (max-rows) независимо от limit, и без сортировки в выборку попадают только
-    СТАРЫЕ строки в физическом порядке — свежие заказы «не видны», каждый прогон
-    считает их новыми и шлёт уведомление заново (дубли 16.12.2026, заказ 3279361).
-    С desc в выборку попадают 1000 последних заказов — как раз текущая лента.
+    Supabase (PostgREST) режет ответ до 1000 строк (max-rows) независимо от
+    limit, поэтому одной выборкой весь учёт не собрать:
+      - без сортировки отдаются старые строки в физическом порядке (дубли
+        16.12.2026, заказ 3279361);
+      - с order_id.desc отдаются 1000 КРУПНЕЙШих id, но id в Kwork растут
+        неравномерно: старые заказы с мелким id висят в топе днями и в эту
+        тысячу не попадают — каждый прогон считал их новыми и шлал уведомление
+        заново (дубли 18.12.2026, заказ 3173489).
+    Решение: обходим таблицу страницами по offset (limit=1000 — ровно то,
+    что PostgREST отдаёт за раз) и собираем все id.
     """
-    rows = sb_request("GET", "kw_orders", params={"select": "order_id", "order_id": "not.is.null",
-                                                 "order": "order_id.desc", "limit": 50000}).json()
-    return {r["order_id"] for r in rows}
+    ids = set()
+    page, offset = 1000, 0
+    while offset < 100000:          # защита от зацикливания
+        rows = sb_request("GET", "kw_orders",
+                          params={"select": "order_id", "order_id": "not.is.null",
+                                  "order": "order_id.desc", "limit": page,
+                                  "offset": offset}).json()
+        before = len(ids)
+        ids.update(r["order_id"] for r in rows)
+        if len(rows) < page or len(ids) == before:
+            break                   # страница неполная или offset не работает
+        offset += page
+    return ids
 
 
 def load_pending():
