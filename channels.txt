@@ -447,3 +447,23 @@ jobs_start
 # marketing_smm — новости/статьи без заказов; seo_jobs — иностранные SEO-вакансии;
 # jobster_resume — только резюме; zakazy_freelance, zakazy_udalenka — промо-боты
 # (пост = «перейти к боту» + хештеги); digital_vakansii — мёртв с июня 2026.
+
+# Добавлены 2026-12-18 из папки «Карьера 💯» (t.me/addlist/1JhfvQ0YMc9lNGQ6, 92 чата).
+# Состав извлечён из Telegram Web (chatlists.checkChatlistInvite); 68 каналов уже были в списке.
+# Оставшиеся 24 проверены на t.me/s/: название/тематика и свежие посты сверены вручную.
+# «Вакансии в Финтех» — IT-вакансии в банках и финтехе (React, Go, PHP, QA, DevOps, аналитика, AI),
+# посты почти ежедневно:
+fintech_vacancy
+# «Design WORK» — вакансии дизайнеров и креаторов: графика, верстка, SMM-дизайн, AI-видео, монтаж:
+designer_work
+# Не добавлены из этой папки (2026-12-18):
+# не по теме (не вакансии: блоги, психология, юристы, поступление за рубеж, спорт):
+# naura_meets, StudyOn_Agency, perviyvpachke, LeadersInsight, ProYpravlenca, pasternaklegal,
+# proProject1, cml_rus, prodviggator, chernykh_smm, WindowToFrance, anna_stratulat
+# (Naura Meets, Анна Стратулат и ONLINE СПЕЦИАЛИСТЫ уже отклонялись 2026-11-20);
+# финансы/банки мимо тематики парсера: bankman_20, cfo_ifrs, finexecutive
+# (finexecutive уже отклонялся в подборке OBSION);
+# веб-просмотр t.me/s/ закрыт (редирект на t.me/<username>, постов не отдаёт — парсер не прочитает):
+# vakansii_ai, vakansii_dizaynerov, smm_vakansiii, freelance_joob (14–18 тыс. подписчиков, живые);
+# frilans_24_7, udalenka_247 — клоны ранее отклонённого ONLINE СПЕЦИАЛИСТЫ (те же посты, админ
+# @Egoistka_379): продажи/поддержка/операторы, наших тем мало, плюс дублируют друг друга.
