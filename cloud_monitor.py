@@ -112,10 +112,12 @@ def insert_posts(rows):
 
 
 def load_pending():
-    """Посты прошлых прогонов, которые ещё не отправлены в бот (например, сеть упала)."""
+    """Посты прошлых прогонов, которые ещё не отправлены в бот (например, сеть упала).
+    Канал habr исключён: их отправляет свой habr_monitor (своя оценка и формат)."""
     return sb_request("GET", "vp_posts", params={
         "select": "post_url,channel,post_id,date,text,links,buttons",
-        "notified": "eq.false", "order": "post_id.asc", "limit": 200}).json()
+        "notified": "eq.false", "channel": "neq.habr",
+        "order": "post_id.asc", "limit": 200}).json()
 
 
 def mark_notified(urls):
