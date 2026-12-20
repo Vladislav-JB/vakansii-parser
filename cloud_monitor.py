@@ -48,17 +48,32 @@ PART_KEY = "__part__"  # зарезервированный канал в vp_sta
 
 # ---------- Supabase (REST/PostgREST) ----------
 
-def sb_request(method, path, params=None, body=None, prefer=None):
-    """Один запрос к REST API Supabase. Ответ не 2xx — исключение с текстом ошибки."""
+def sb_request(method, path, params=None, body=None, prefer=None, attempts=3):
+    """Запрос к REST API Supabase. 5xx и обрыв сети — повторяем: короткий сбой
+    (например, statement timeout 57014) не должен валить весь прогон.
+    Все операции идемпотентны (merge/ignore-duplicates, PATCH notified)."""
     headers = {"apikey": SB_KEY, "Authorization": f"Bearer {SB_KEY}",
                "Content-Type": "application/json"}
     if prefer:
         headers["Prefer"] = prefer
-    r = requests.request(method, f"{SB_URL}/rest/v1/{path}", headers=headers,
-                         params=params, json=body, timeout=60)
-    if r.status_code >= 300:
-        raise RuntimeError(f"Supabase {method} {path}: HTTP {r.status_code}: {r.text[:300]}")
-    return r
+    last = None
+    for a in range(attempts):
+        try:
+            r = requests.request(method, f"{SB_URL}/rest/v1/{path}", headers=headers,
+                                 params=params, json=body, timeout=60)
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+            last = RuntimeError(f"Supabase {method} {path}: {type(e).__name__}: {e}")
+        else:
+            if r.status_code < 300:
+                return r
+            last = RuntimeError(f"Supabase {method} {path}: HTTP {r.status_code}: {r.text[:300]}")
+            if r.status_code < 500:
+                raise last
+        if a + 1 < attempts:
+            wait = 5 * (a + 1)
+            print(f"    {last} — повтор {a + 2} из {attempts} через {wait} с", flush=True)
+            time.sleep(wait)
+    raise last
 
 
 def load_state():
@@ -236,6 +251,10 @@ def notify_new(records):
 
 # ---------- Основной обход ----------
 
+class Telegram5xx(RuntimeError):
+    """Telegram (или его прокси) отдал 5xx даже после повторов — разовый сбой канала."""
+
+
 def fetch_channel(session, ch, last_seen, made):
     """Читает новые посты одного канала. Возвращает (свежие посты, число запросов)."""
     collected, before = {}, None
@@ -246,6 +265,8 @@ def fetch_channel(session, ch, last_seen, made):
         resp = core.get_with_retry(session, url)
         made[0] += 1
         print(f"{ch} стр.{page + 1}: HTTP {resp.status_code}", flush=True)
+        if 500 <= resp.status_code < 600:
+            raise Telegram5xx(f"Telegram ответил кодом {resp.status_code} на канал {ch}")
         if resp.status_code != 200:
             raise RuntimeError(f"Telegram ответил кодом {resp.status_code} на канал {ch}")
         posts = parse_page(resp.text, ch)
@@ -283,10 +304,22 @@ def main():
     session.headers["User-Agent"] = UA
     made = [0]
     fresh_by_channel = {}
+    skipped_5xx, streak_5xx = [], 0
     try:
         for ch in channels:
             last_seen = state.get(ch, 0)
-            fresh = fetch_channel(session, ch, last_seen, made)
+            try:
+                fresh = fetch_channel(session, ch, last_seen, made)
+            except Telegram5xx as e:
+                # одиночный 5xx на одном канале — не повод валить весь прогон:
+                # канал пропускаем (last_seen не двигаем, следующий прогон дочитает)
+                skipped_5xx.append(ch)
+                streak_5xx += 1
+                print(f"    ⚠️ {ch}: {e} — канал пропущен в этом прогоне", flush=True)
+                if streak_5xx >= 3:
+                    raise RuntimeError(f"Telegram трижды подряд ответил 5xx (последний — {ch})")
+                continue
+            streak_5xx = 0
             # у канала без истории первый прогон наберёт ~100 старых постов: их копим молча,
             # чтобы не заваливать бот старьём (уведомятся только посты следующих прогонов)
             first_run = not last_seen
@@ -307,6 +340,8 @@ def main():
         tg_send(msg)
         sys.exit(1)
     print(f"Запросов к t.me за запуск: {made[0]}", flush=True)
+    if skipped_5xx:
+        print(f"Пропущены из-за 5xx: {', '.join(skipped_5xx)} (дочитаются в следующих прогонах)", flush=True)
 
     # Кандидаты: новые посты этого прогона + неотправленные прошлых прогонов
     cands = {p["url"]: p for ch in fresh_by_channel for p in fresh_by_channel[ch]}

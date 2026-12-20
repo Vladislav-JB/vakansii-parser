@@ -310,20 +310,31 @@ def reply_link(post, boilerplate):
     return best, [l for l in links if l != best]
 
 
+RETRY_5XX = (500, 502, 503, 504)  # разовые сбои на стороне Telegram, не блокировка
+
+
 def get_with_retry(session, url, attempts=3):
-    """GET с повторами: разовый обрыв сети не должен убивать весь обход.
+    """GET с повторами: разовый обрыв сети или 5xx Telegram не должен убивать весь обход.
     Итоговое уведомление «ошибка при чтении каналов» шлётся только если не помогли все повторы."""
     last = None
     for a in range(attempts):
         try:
-            return session.get(url, timeout=30)
+            r = session.get(url, timeout=30)
         except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
             last = e
-            if a + 1 < attempts:
-                wait = 8 * (a + 1)
-                print(f"    сеть дёрнулась ({type(e).__name__}), повтор {a + 2} из {attempts} через {wait} с", flush=True)
-                time.sleep(wait)
-    raise last
+            reason = type(e).__name__
+        else:
+            if r.status_code not in RETRY_5XX:
+                return r
+            last = None
+            reason = f"HTTP {r.status_code}"
+        if a + 1 < attempts:
+            wait = 8 * (a + 1)
+            print(f"    {reason}, повтор {a + 2} из {attempts} через {wait} с", flush=True)
+            time.sleep(wait)
+    if last is not None:
+        raise last
+    return r
 
 
 def fetch_new(state, store):
