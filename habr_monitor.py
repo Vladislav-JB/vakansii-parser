@@ -334,7 +334,11 @@ def notify_new(records):
 def vacancy_row(v, notified):
     """Строка для vp_posts. Текст — заголовок + описание (источник оценки при
     повторе из pending)."""
-    text = v["title"] + ("\n" + v["desc"] if v["desc"] else "")
+    text = v["title"]
+    if v.get("company"):
+        text += f"\nКомпания «{v['company']}»"
+    if v["desc"]:
+        text += "\n" + v["desc"]
     fp = hashlib.sha1(
         " ".join(sorted(set(norm_words(clean_text(v["desc"])[0])))).encode("utf-8")
     ).hexdigest()

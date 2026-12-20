@@ -24,3 +24,14 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+      # Хабр Карьера: у этого репозитория нативный schedule задерживается на
+      # часы (см. README), поэтому монитор едет на Supabase-диспетчере — прогон
+      # каждые 10 минут, throttle 1500 с внутри скрипта даёт шаг ~30 минут.
+      # continue-on-error: сбой Хабра не должен валить основной прогон.
+      - run: python habr_monitor.py
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
