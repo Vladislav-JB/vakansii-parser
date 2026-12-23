@@ -481,3 +481,11 @@ montenegro_it_jobs
 # devspotting, QA4Life, prorobotovchannel, digital_bar, bezsmuzi
 # не по профилю: i_top_groups (топ-менеджмент/руководители), whatalevel (геймдев),
 # java_interview_tasks (Java), cryptomovv, biznide, biznewtm, biznizi, CodeGuard_Arhive
+
+# Проверена 2026-12-23 папка «IT | AI⚡️» (t.me/addlist/38t8y2ReogxhYmY6, 10 чатов) — новых каналов не добавлено.
+# Состав извлечён через Telegram Web (chatlists.checkChatlistInvite), все проверены на t.me/s/: живые, превью открыто.
+# Уже в списке: aivacancychannel («ИИ Вакансии»). Уже отклонялись (см. выше): AI_UD, neirofoto_ru — новости ИИ без вакансий.
+# Остальные 7 — новости/авторские каналы без вакансий, заказов и резюме:
+# fokin_media, fokin_media_lead, fokin_media_arch — статьи и дайджесты автора про аналитику, архитектуру и управление;
+# joomlafeed — новости и расширения Joomla; digitalvc — тренды ИИ и венчурные новости;
+# i_am_analyst — личный канал системного аналитика; vibecodingvibes — обзоры AI-инструментов и стартапов.
