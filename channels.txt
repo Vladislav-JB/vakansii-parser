@@ -467,3 +467,17 @@ designer_work
 # vakansii_ai, vakansii_dizaynerov, smm_vakansiii, freelance_joob (14–18 тыс. подписчиков, живые);
 # frilans_24_7, udalenka_247 — клоны ранее отклонённого ONLINE СПЕЦИАЛИСТЫ (те же посты, админ
 # @Egoistka_379): продажи/поддержка/операторы, наших тем мало, плюс дублируют друг друга.
+
+# Добавлены 2026-12-23 из папки «IT & AI 📂 4K» (t.me/addlist/QyzsxA1dXD1kNTE0, 28 чатов).
+# Состав извлечён из Telegram Web (диалог «Add Folder» + резолв peer-id через getPeer).
+# Уже были в списке: WorksBCEM, talentedpeoples; chernykh_smm отклонялся ранее (см. выше).
+# «Сфера Фриланс | Вакансии и Удалённая работа» — вакансии/заказы для фрилансеров, 17.8 тыс.:
+FreelanceSferus
+# «Montenegro IT Jobs» — IT-вакансии (удалёнка/релокация), посты с #вакансия/#cv, 6.4 тыс.:
+montenegro_it_jobs
+# Не добавлены из этой папки (2026-12-23, 23 канала):
+# без вакансий (новости ИИ/нейросетей, гайды, SEO-новости): AI_UD, neyroskuf, aisetii, neyrosil,
+# prompts_image, lookatsoul, neirofoto_ru, digitalreal, SNS_Studio_MENU, studio_neurosolutions,
+# devspotting, QA4Life, prorobotovchannel, digital_bar, bezsmuzi
+# не по профилю: i_top_groups (топ-менеджмент/руководители), whatalevel (геймдев),
+# java_interview_tasks (Java), cryptomovv, biznide, biznewtm, biznizi, CodeGuard_Arhive
